@@ -1,3 +1,11 @@
+## <small>0.42.2 (2026-12-10)</small>
+
+* release version 0.42.2 ([6c25c9d](https://github.com/entrecode/ec.sdk/commit/6c25c9d))
+* fix: reload root response instead of continuing cached traversal (#106) ([5e0dabd](https://github.com/entrecode/ec.sdk/commit/5e0dabd)), closes [#106](https://github.com/entrecode/ec.sdk/issues/106)
+* chore: exclude babel.config.json from npm package Ref: ONE-11520 ([c555a57](https://github.com/entrecode/ec.sdk/commit/c555a57))
+
+
+
 ## <small>0.42.1 (2026-10-12)</small>
 
 * release version 0.42.1 ([20e9ecf](https://github.com/entrecode/ec.sdk/commit/20e9ecf))
