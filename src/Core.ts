@@ -23,6 +23,7 @@ const environmentSymbol: any = Symbol.for('environment');
 const relationsSymbol: any = Symbol.for('relations');
 const cookieModifierSymbol: any = Symbol.for('cookieModifier');
 const initPromiseSymbol: any = Symbol.for('initPromise');
+const rootUrlSymbol: any = Symbol.for('rootUrl');
 
 traverson['registerMediaType'](HalAdapter.mediaType, HalAdapter);
 
@@ -89,6 +90,7 @@ export default class Core {
     this[eventsSymbol] = EventEmitterFactory(this[environmentSymbol]);
     this[cookieModifierSymbol] = cookieModifier;
     this[tokenStoreSymbol] = TokenStoreFactory(environment + cookieModifier);
+    this[rootUrlSymbol] = urls[environment];
     this[traversalSymbol] = traverson.from(urls[environment]).jsonHal();
     this[relationsSymbol] = {};
   }
@@ -292,7 +294,7 @@ export default class Core {
       // Check if there's already a pending initialization promise
       if (!this[initPromiseSymbol]) {
         // Create and cache the initialization promise
-        this[initPromiseSymbol] = get(this[environmentSymbol], this.newRequest())
+        this[initPromiseSymbol] = get(this[environmentSymbol], this.rootRequest())
           .then(([res, traversal]) => {
             this[resourceSymbol] = halfred.parse(res);
             this[traversalSymbol] = traversal;
@@ -430,7 +432,7 @@ export default class Core {
         return this[resourceSymbol].link(link);
       }
 
-      return get(this[environmentSymbol], this.newRequest()).then(([res, traversal]) => {
+      return get(this[environmentSymbol], this.rootRequest()).then(([res, traversal]) => {
         this[resourceSymbol] = halfred.parse(res);
         this[traversalSymbol] = traversal;
 
@@ -441,6 +443,19 @@ export default class Core {
         return this[resourceSymbol].link(link);
       });
     });
+  }
+
+  /**
+   * Creates a traverson request builder for a fresh request to the API root. Unlike
+   * {@link newRequest} it never continues the previous traversal, so the root response is
+   * actually loaded again instead of the cached one being returned.
+   *
+   * @access private
+   *
+   * @returns {Object} traverson request builder instance.
+   */
+  rootRequest(): any {
+    return traverson.from(this[rootUrlSymbol]).jsonHal().newRequest();
   }
 
   /**

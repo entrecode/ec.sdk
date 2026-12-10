@@ -1184,7 +1184,7 @@ export default class PublicAPI extends Core {
         }
 
         return this.dispatch(() =>
-          get(this[environmentSymbol], this.newRequest()).then(([res, traversal]) => {
+          get(this[environmentSymbol], this.rootRequest()).then(([res, traversal]) => {
             this[resourceSymbol] = halfred.parse(res);
             this[traversalSymbol] = traversal;
 
@@ -1725,7 +1725,7 @@ export default class PublicAPI extends Core {
     }
 
     return this.dispatch(() =>
-      get(this[environmentSymbol], reload ? this.newRequest().follow('self') : this.newRequest()).then(
+      get(this[environmentSymbol], this.rootRequest()).then(
         ([res, traversal]) => {
           this[resourceSymbol] = halfred.parse(res);
           this[traversalSymbol] = traversal;

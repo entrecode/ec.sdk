@@ -139,6 +139,48 @@ describe('Core', () => {
         core.link('missing').should.be.rejectedWith('Could not get missing. Link not present in root response.'),
       );
   });
+  it('should reload root on follow when link appeared after first load', () => {
+    const reloadCore = new Core.default({ live: 'https://reload.entrecode.de' }); // eslint-disable-line new-cap
+    const root = nock('https://reload.entrecode.de')
+      .get('/')
+      .reply(200, { _links: { self: { href: 'https://reload.entrecode.de/' } } })
+      .get('/')
+      .reply(200, {
+        _links: {
+          self: { href: 'https://reload.entrecode.de/' },
+          'ec:new': { href: 'https://reload.entrecode.de/new' },
+        },
+      });
+
+    return reloadCore
+      .follow('self')
+      .then(() => reloadCore.follow('ec:new'))
+      .then(() => {
+        root.isDone().should.be.true;
+        reloadCore.getLink('ec:new').should.have.property('href', 'https://reload.entrecode.de/new');
+      });
+  });
+  it('should reload root on link when link appeared after first load', () => {
+    const reloadCore = new Core.default({ live: 'https://reload.entrecode.de' }); // eslint-disable-line new-cap
+    const root = nock('https://reload.entrecode.de')
+      .get('/')
+      .reply(200, { _links: { self: { href: 'https://reload.entrecode.de/' } } })
+      .get('/')
+      .reply(200, {
+        _links: {
+          self: { href: 'https://reload.entrecode.de/' },
+          'ec:new': { href: 'https://reload.entrecode.de/new' },
+        },
+      });
+
+    return reloadCore
+      .link('self')
+      .then(() => reloadCore.link('ec:new'))
+      .then((link) => {
+        root.isDone().should.be.true;
+        link.should.have.property('href', 'https://reload.entrecode.de/new');
+      });
+  });
   it('should throw on undefined traversal', () => {
     const throws = () => {
       core[traversalSymbol] = null;
