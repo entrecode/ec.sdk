@@ -1310,6 +1310,60 @@ describe('PublicAPI', () => {
         stub.restore();
       }
     });
+    describe('redirectURI', () => {
+      const redirectURI = 'https://www.gym.example/login?club=1&code=x';
+      let request;
+      let follow;
+      let get;
+
+      beforeEach(() => {
+        request = { withTemplateParameters: sinon.stub() };
+        follow = sinon.stub(api, 'follow').resolves(request);
+        get = sinon.stub(helper, 'get');
+      });
+      afterEach(() => {
+        follow.restore();
+        get.restore();
+      });
+
+      it('should pass it on getValidationToken', async () => {
+        get.resolves([{ validationToken: 'validationToken' }]);
+        (await api.getValidationToken({ email: 'andre@entrecode.de', redirectURI }, 'signup')).should.be.equal(
+          'validationToken',
+        );
+        request.withTemplateParameters.should.have.been.calledOnceWith({
+          email: 'andre@entrecode.de',
+          accountID: undefined,
+          type: 'signup',
+          validityInMinutes: undefined,
+          redirectURI,
+        });
+      });
+      it('should pass it on getChangeEmailTokens', async () => {
+        const tokens = { verifyEmailChangeToken: 'a', abortEmailChangeToken: 'b' };
+        get.resolves([tokens]);
+        (await api.getChangeEmailTokens('andre@entrecode.de', 'new@entrecode.de', redirectURI)).should.be.equal(tokens);
+        request.withTemplateParameters.should.have.been.calledOnceWith({
+          currentEmail: 'andre@entrecode.de',
+          newEmail: 'new@entrecode.de',
+          redirectURI,
+        });
+      });
+      it('should not send it if omitted', async () => {
+        get.resolves([{}]);
+        await api.getChangeEmailTokens('andre@entrecode.de', 'new@entrecode.de');
+        request.withTemplateParameters.firstCall.args[0].should.not.have.property('redirectURI');
+      });
+      it('should call checkRedirectURI', async () => {
+        get.resolves([{ redirectURI }]);
+        (await api.checkRedirectURI(redirectURI)).should.be.equal(redirectURI);
+        follow.should.have.been.calledOnceWith('beefbeef:_auth/api/redirect-uri');
+        request.withTemplateParameters.should.have.been.calledOnceWith({ redirectURI });
+      });
+      it('should be rejected on checkRedirectURI without redirectURI', () => {
+        return api.checkRedirectURI().should.be.rejectedWith('redirectURI must be defined');
+      });
+    });
     it('should call getValidationToken with accountID', () => {
       const stub = sinon.stub(helper, 'get');
       stub.onFirstCall().returns(resolver('public-dm-root.json'));

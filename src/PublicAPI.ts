@@ -1225,18 +1225,29 @@ export default class PublicAPI extends Core {
    * Pass `validityInMinutes` to override it for this token, e.g. for printed access codes
    * (requires datamanager with ec.passport >= 3.15).
    *
-   * @param {string | {email?: string, accountID?: string, validityInMinutes?: number}} emailOrOptions The users email, or an object with either email or accountID.
+   * If the token will be put into a link whose target comes from a request, pass the target as `redirectURI`.
+   * No token is created unless the target is listed in `config.auth.redirectOrigins` of the datamanager
+   * (requires datamanager with ec.passport >= 3.16, older ones ignore it).
+   *
+   * @param {string | {email?: string, accountID?: string, validityInMinutes?: number, redirectURI?: string}} emailOrOptions The users email, or an object with either email or accountID.
    * @param {string} [type] The type of token to create, like 'genericValidationToken' - optional
    * @param {number} [validityInMinutes] Validity of the token in minutes, overrides the configured validity - optional
    */
   async getValidationToken(
-    emailOrOptions: string | { email?: string; accountID?: string; validityInMinutes?: number },
+    emailOrOptions:
+      | string
+      | { email?: string; accountID?: string; validityInMinutes?: number; redirectURI?: string },
     type?: string,
     validityInMinutes?: number,
   ): Promise<string> {
-    const { email, accountID, validityInMinutes: validityOption } =
+    const { email, accountID, validityInMinutes: validityOption, redirectURI } =
       typeof emailOrOptions === 'string' || !emailOrOptions
-        ? { email: emailOrOptions as string, accountID: undefined, validityInMinutes: undefined }
+        ? {
+            email: emailOrOptions as string,
+            accountID: undefined,
+            validityInMinutes: undefined,
+            redirectURI: undefined,
+          }
         : emailOrOptions;
     if (!email && !accountID) {
       throw new Error('email or accountID must be defined');
@@ -1252,9 +1263,33 @@ export default class PublicAPI extends Core {
     }
 
     const request = await this.follow(`${this[shortIDSymbol]}:_auth/api/validation-token`);
-    request.withTemplateParameters({ email, accountID, type, validityInMinutes: validity });
+    request.withTemplateParameters({
+      email,
+      accountID,
+      type,
+      validityInMinutes: validity,
+      ...(redirectURI !== undefined && { redirectURI }),
+    });
     const [response] = await this.dispatch(() => get(this[environmentSymbol], request));
     return response.validationToken;
+  }
+
+  /**
+   * Check if users may be sent to a URL with a token or code, i.e. if its origin is listed in
+   * `config.auth.redirectOrigins` of the datamanager (requires datamanager with ec.passport >= 3.16).
+   *
+   * @param {string} redirectURI The target to check
+   * @returns {Promise<string>} Promise resolving to the normalized target, rejecting with a 400 (code 2212) if it is not allowed
+   */
+  async checkRedirectURI(redirectURI: string): Promise<string> {
+    if (!redirectURI) {
+      throw new Error('redirectURI must be defined');
+    }
+
+    const request = await this.follow(`${this[shortIDSymbol]}:_auth/api/redirect-uri`);
+    request.withTemplateParameters({ redirectURI });
+    const [response] = await this.dispatch(() => get(this[environmentSymbol], request));
+    return response.redirectURI;
   }
 
   /**
@@ -1262,11 +1297,13 @@ export default class PublicAPI extends Core {
    *
    * @param {string} currentEmail The users current email address
    * @param {string} newEmail The new email address
+   * @param {string} [redirectURI] Target of the links the tokens will be put in, see {@link PublicAPI#getValidationToken} - optional
    * @returns {Promise<{verifyEmailChangeToken: string, abortEmailChangeToken: string}>} Promise resolving to the two tokens for old and new email address
    */
   async getChangeEmailTokens(
     currentEmail: string,
     newEmail: string,
+    redirectURI?: string,
   ): Promise<{ verifyEmailChangeToken: string; abortEmailChangeToken: string }> {
     if (!currentEmail) {
       throw new Error('currentEmail must be defined');
@@ -1277,7 +1314,7 @@ export default class PublicAPI extends Core {
     }
 
     const request = await this.follow(`${this[shortIDSymbol]}:_auth/api/change-email-tokens`);
-    request.withTemplateParameters({ currentEmail, newEmail });
+    request.withTemplateParameters({ currentEmail, newEmail, ...(redirectURI !== undefined && { redirectURI }) });
     const [response] = await this.dispatch(() => get(this[environmentSymbol], request));
     return response;
   }
