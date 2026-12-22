@@ -1,3 +1,9 @@
+## 0.43.0 (2026-12-22)
+
+* feat: check redirect URIs with the datamanager in PublicAPI ([1f0b9bb](https://github.com/entrecode/ec.sdk/commit/1f0b9bb))
+
+
+
 ## <small>0.42.2 (2026-12-10)</small>
 
 * release version 0.42.2 ([6c25c9d](https://github.com/entrecode/ec.sdk/commit/6c25c9d))
