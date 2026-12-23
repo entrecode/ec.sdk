@@ -1,3 +1,9 @@
+## 0.44.0 (2026-12-23)
+
+* feat: six-digit codes as an alternative to links in PublicAPI ([70ea712](https://github.com/entrecode/ec.sdk/commit/70ea712))
+
+
+
 ## 0.43.0 (2026-12-22)
 
 * feat: check redirect URIs with the datamanager in PublicAPI ([1f0b9bb](https://github.com/entrecode/ec.sdk/commit/1f0b9bb))
