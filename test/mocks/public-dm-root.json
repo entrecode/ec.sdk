@@ -272,6 +272,16 @@
       "href": "https://datamanager.entrecode.de/api/beefbeef/_auth/api/login-token?validationToken={validationToken}{&_token}",
       "templated": true
     },
+    "beefbeef:_auth/api/challenge": {
+      "name": "POST to get a six-digit code (and optionally a validation token for a link) for a user",
+      "href": "https://datamanager.entrecode.de/api/beefbeef/_auth/api/challenge{?_token}",
+      "templated": true
+    },
+    "beefbeef:_auth/api/challenge-verify": {
+      "name": "POST to exchange a six-digit code for a validation token",
+      "href": "https://datamanager.entrecode.de/api/beefbeef/_auth/api/challenge/verify{?_token}",
+      "templated": true
+    },
     "beefbeef:_auth/api/oidc-identities": {
       "name": "Get, add or remove OIDC identities for an account",
       "href": "https://datamanager.entrecode.de/api/beefbeef/_auth/api/oidc-identities{?accountID,iss,_token}",

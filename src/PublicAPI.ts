@@ -1293,6 +1293,77 @@ export default class PublicAPI extends Core {
   }
 
   /**
+   * Create a six-digit code for a user. Send it to the user, it MUST NOT be displayed or logged. The `challengeID` may
+   * be passed to the client, both are needed for {@link PublicAPI#verifyChallenge}.
+   * Requires datamanager with ec.passport >= 3.17.
+   *
+   * With `withValidationToken` the response contains a `validationToken` for a link in the same message. Code and link
+   * share one use, whichever is redeemed first.
+   *
+   * A new code replaces the open one of the same account and type. The number of codes and wrong attempts is limited
+   * (`config.auth.challenge` of the datamanager). If a limit is reached, the promise rejects with status 429,
+   * `detail` is `challenge_rate_limited` and `verbose` is the time from which on the next code is possible.
+   *
+   * @param {object} options email or accountID is required
+   * @param {string} [options.email] The users email
+   * @param {string} [options.accountID] The users accountID, e.g. for accounts without email
+   * @param {string} [options.type] The type of validation token the code is exchanged for, 'genericValidationToken' by default
+   * @param {boolean} [options.withValidationToken] Also create a validation token for a link
+   * @param {string} [options.redirectURI] Target of this link, see {@link PublicAPI#getValidationToken}
+   * @param {string} [options.ip] IP address of the user for the limit per IP. Only pass an address you trust
+   * @param {string} [options.channel] How the code is sent, e.g. 'email' or 'sms', only stored for evaluation
+   * @returns {Promise<{challengeID: string, code: string, validUntil: string, validationToken?: string}>} Promise resolving to the code
+   */
+  async createChallenge(options: {
+    email?: string;
+    accountID?: string;
+    type?: string;
+    withValidationToken?: boolean;
+    redirectURI?: string;
+    ip?: string;
+    channel?: string;
+  }): Promise<{ challengeID: string; code: string; validUntil: string; validationToken?: string }> {
+    if (!options?.email && !options?.accountID) {
+      throw new Error('email or accountID must be defined');
+    }
+
+    const request = await this.follow(`${this[shortIDSymbol]}:_auth/api/challenge`);
+    const [response] = await this.dispatch(() => post(this[environmentSymbol], request, options));
+    return response;
+  }
+
+  /**
+   * Exchange a six-digit code for a validation token, which is valid for 5 minutes and can be used like any other, e.g.
+   * with {@link PublicAPI#loginWithToken}. Requires datamanager with ec.passport >= 3.17.
+   *
+   * If the code is not accepted, the promise rejects with status 400 and one of these values in `detail`:
+   * - `wrong_code`, `verbose` contains the number of attempts left
+   * - `challenge_exhausted`, there are no attempts left
+   * - `outdated_challenge`, the code is too old or was replaced by a newer one
+   * - `challenge_not_found`, the challenge is unknown or the code or link was already used
+   *
+   * @param {string} challengeID The challengeID from {@link PublicAPI#createChallenge}
+   * @param {string} code The code the user entered
+   * @returns {Promise<{validationToken: string, type: string, accountID: string, email: string | null}>} Promise resolving to the validation token and the account it belongs to
+   */
+  async verifyChallenge(
+    challengeID: string,
+    code: string,
+  ): Promise<{ validationToken: string; type: string; accountID: string; email: string | null }> {
+    if (!challengeID) {
+      throw new Error('challengeID must be defined');
+    }
+    if (!/^[0-9]{6}$/.test(code)) {
+      // does not count as an attempt
+      throw new Error('code invalid, must match /^[0-9]{6}$/');
+    }
+
+    const request = await this.follow(`${this[shortIDSymbol]}:_auth/api/challenge-verify`);
+    const [response] = await this.dispatch(() => post(this[environmentSymbol], request, { challengeID, code }));
+    return response;
+  }
+
+  /**
    * Create validation tokens for a user to change the email address. The tokens should then be send to the old and new email address and MUST NOT be displayed to the user. Validating with the new address updates the email. Aborting via the old email address resets to the old address and invalidates the token to change it.
    *
    * @param {string} currentEmail The users current email address

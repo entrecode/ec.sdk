@@ -11,6 +11,7 @@ const resolver = require('../mocks/resolver');
 
 const Api = require('../../lib/PublicAPI');
 const helper = require('../../lib/helper');
+const Problem = require('../../lib/Problem').default;
 
 const mock = require('../mocks/nock');
 
@@ -1362,6 +1363,60 @@ describe('PublicAPI', () => {
       });
       it('should be rejected on checkRedirectURI without redirectURI', () => {
         return api.checkRedirectURI().should.be.rejectedWith('redirectURI must be defined');
+      });
+    });
+    describe('six-digit codes', () => {
+      const challengeID = '3f0c5a0e-6d3c-4a52-9f0b-6f1f6a0c1b2d';
+      let post;
+      let get;
+
+      beforeEach(() => {
+        get = sinon.stub(helper, 'get').returns(resolver('public-dm-root.json'));
+        post = sinon.stub(helper, 'post');
+      });
+      afterEach(() => {
+        get.restore();
+        post.restore();
+      });
+
+      it('should call createChallenge', async () => {
+        const challenge = { challengeID, code: '012345', validUntil: '2026-12-23T10:00:00.000Z' };
+        const options = { email: 'andre@entrecode.de', withValidationToken: true, ip: '1.3.3.7', channel: 'email' };
+        post.resolves([challenge]);
+        (await api.createChallenge(options)).should.be.equal(challenge);
+        post.should.have.been.calledOnce;
+        post.firstCall.args[2].should.be.eql(options);
+      });
+      it('should call createChallenge with accountID', async () => {
+        post.resolves([{}]);
+        await api.createChallenge({ accountID: 'accountID', type: 'accountRecovery' });
+        post.firstCall.args[2].should.be.eql({ accountID: 'accountID', type: 'accountRecovery' });
+      });
+      it('should be rejected on createChallenge without account', async () => {
+        await api.createChallenge().should.be.rejectedWith('email or accountID must be defined');
+        await api.createChallenge({ ip: '1.3.3.7' }).should.be.rejectedWith('email or accountID must be defined');
+        post.should.not.have.been.called;
+      });
+      it('should call verifyChallenge', async () => {
+        const verified = { validationToken: 'validationToken', type: 'genericValidationToken', accountID: 'accountID' };
+        post.resolves([verified]);
+        (await api.verifyChallenge(challengeID, '012345')).should.be.equal(verified);
+        post.firstCall.args[2].should.be.eql({ challengeID, code: '012345' });
+      });
+      it('should be rejected on verifyChallenge without challengeID', async () => {
+        await api.verifyChallenge(undefined, '012345').should.be.rejectedWith('challengeID must be defined');
+        post.should.not.have.been.called;
+      });
+      ['12345', '1234567', 'abcdef', '', undefined, '012345\n'].forEach((code) => {
+        it(`should be rejected on verifyChallenge with code ${JSON.stringify(code)}`, async () => {
+          await api.verifyChallenge(challengeID, code).should.be.rejectedWith('code invalid');
+          post.should.not.have.been.called;
+        });
+      });
+      it('should pass on why a code was not accepted', async () => {
+        post.rejects(new Problem({ status: 400, code: 2460, title: 'OAuth', detail: 'wrong_code', verbose: '4' }));
+        const error = await api.verifyChallenge(challengeID, '012345').catch((e) => e);
+        error.should.include({ status: 400, detail: 'wrong_code', verbose: '4' });
       });
     });
     it('should call getValidationToken with accountID', () => {
